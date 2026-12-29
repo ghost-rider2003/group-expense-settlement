@@ -1,0 +1,70 @@
+CREATE TABLE IF NOT EXISTS trips (
+    id VARCHAR(64) PRIMARY KEY,
+    name VARCHAR(120) NOT NULL,
+    currency VARCHAR(8) NOT NULL DEFAULT 'INR',
+    status VARCHAR(24) NOT NULL DEFAULT 'ACTIVE',
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS invite_tokens (
+    token VARCHAR(96) PRIMARY KEY,
+    trip_id VARCHAR(64) NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+    revoked BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS members (
+    id VARCHAR(64) PRIMARY KEY,
+    trip_id VARCHAR(64) NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+    display_name VARCHAR(80) NOT NULL,
+    active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS expenses (
+    id VARCHAR(64) PRIMARY KEY,
+    trip_id VARCHAR(64) NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+    description VARCHAR(200) NOT NULL,
+    category VARCHAR(60) NOT NULL DEFAULT 'General',
+    total_amount_paise BIGINT NOT NULL,
+    split_type VARCHAR(24) NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS expense_payers (
+    expense_id VARCHAR(64) NOT NULL REFERENCES expenses(id) ON DELETE CASCADE,
+    member_id VARCHAR(64) NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+    amount_paise BIGINT NOT NULL,
+    PRIMARY KEY (expense_id, member_id)
+);
+
+CREATE TABLE IF NOT EXISTS expense_shares (
+    expense_id VARCHAR(64) NOT NULL REFERENCES expenses(id) ON DELETE CASCADE,
+    member_id VARCHAR(64) NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+    amount_paise BIGINT NOT NULL,
+    PRIMARY KEY (expense_id, member_id)
+);
+
+CREATE TABLE IF NOT EXISTS settlement_payments (
+    trip_id VARCHAR(64) NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+    from_member_id VARCHAR(64) NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+    to_member_id VARCHAR(64) NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+    amount_paise BIGINT NOT NULL,
+    paid_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (trip_id, from_member_id, to_member_id, amount_paise)
+);
+
+CREATE TABLE IF NOT EXISTS activity_events (
+    id VARCHAR(64) PRIMARY KEY,
+    trip_id VARCHAR(64) NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+    actor VARCHAR(80) NOT NULL,
+    event_type VARCHAR(48) NOT NULL,
+    entity_id VARCHAR(96) NOT NULL,
+    summary VARCHAR(255) NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_members_trip ON members(trip_id);
+CREATE INDEX IF NOT EXISTS idx_expenses_trip ON expenses(trip_id);
+CREATE INDEX IF NOT EXISTS idx_invites_trip ON invite_tokens(trip_id);
+CREATE INDEX IF NOT EXISTS idx_events_trip ON activity_events(trip_id);

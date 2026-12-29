@@ -1,0 +1,42 @@
+package com.groupsettle.engine.ds;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.NoSuchElementException;
+import java.util.Objects;
+
+/**
+ * LIFO Stack implementation for undoing recent expense mutations (MCAL11 Module 3).
+ *
+ * @param <T> snapshot or command type stored on the stack
+ */
+public class UndoStack<T> {
+
+    private final List<T> items = new ArrayList<>();
+
+    public void push(T item) {
+        items.add(Objects.requireNonNull(item, "Stack item must not be null"));
+    }
+
+    public T pop() {
+        if (items.isEmpty()) {
+            throw new NoSuchElementException("UndoStack is empty");
+        }
+        return items.remove(items.size() - 1);
+    }
+
+    public T peek() {
+        if (items.isEmpty()) {
+            throw new NoSuchElementException("UndoStack is empty");
+        }
+        return items.get(items.size() - 1);
+    }
+
+    public boolean isEmpty() {
+        return items.isEmpty();
+    }
+
+    public int size() {
+        return items.size();
+    }
+}

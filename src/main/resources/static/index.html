@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>SettleUp — Group Expense Settlement</title>
+    <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+    <div class="app-shell">
+        <header class="topbar">
+            <div class="brand">
+                <span class="brand-mark">₹</span>
+                <div>
+                    <h1>SettleUp</h1>
+                    <p class="subtitle">Record &rarr; Calculate &rarr; Settle</p>
+                </div>
+            </div>
+            <button id="btn-home" class="btn-ghost hidden" type="button">New Trip</button>
+        </header>
+
+        <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+        <!-- Landing / Create Trip View -->
+        <main id="view-create" class="card">
+            <h2>Start a Shared Trip</h2>
+            <p class="muted">Add who is in the group, record expenses as you go, and get an exact settlement plan. No app download needed.</p>
+            <form id="form-create-trip" class="stack">
+                <label class="field">
+                    <span>Trip or Group Name</span>
+                    <input type="text" id="create-trip-name" placeholder="e.g., Goa Weekend Trip" required maxlength="100">
+                </label>
+                <label class="field">
+                    <span>Your Name</span>
+                    <input type="text" id="create-your-name" placeholder="e.g., Harshal" required maxlength="60">
+                </label>
+                <label class="field">
+                    <span>Other Members (comma-separated)</span>
+                    <input type="text" id="create-members" placeholder="e.g., Amit, Rahul, Sameer, Pratik">
+                </label>
+                <button type="submit" class="btn-primary">Create Trip &amp; Get Invite Link</button>
+            </form>
+        </main>
+
+        <!-- Invite Join View -->
+        <main id="view-join" class="card hidden">
+            <h2>Join Shared Trip</h2>
+            <p class="muted">Enter your name to join this group and view or add expenses.</p>
+            <form id="form-join-trip" class="stack">
+                <label class="field">
+                    <span>Your Display Name</span>
+                    <input type="text" id="join-display-name" placeholder="e.g., Amit" required maxlength="60">
+                </label>
+                <button type="submit" class="btn-primary">Join Trip</button>
+            </form>
+        </main>
+
+        <!-- Trip Dashboard View -->
+        <main id="view-dashboard" class="stack hidden">
+            <section class="card hero-card">
+                <div class="hero-top">
+                    <div>
+                        <span class="pill" id="dash-member-count">0 Members</span>
+                        <h2 id="dash-trip-name">Trip</h2>
+                    </div>
+                    <div class="hero-total">
+                        <span class="muted small">Total Spend</span>
+                        <strong id="dash-total-spend">₹0.00</strong>
+                    </div>
+                </div>
+                <div class="hero-actions">
+                    <button id="btn-copy-invite" class="btn-secondary" type="button">Copy Invite Link</button>
+                    <button id="btn-open-expense" class="btn-primary" type="button">+ Add Expense</button>
+                </div>
+            </section>
+
+            <!-- Settlement Plan (Settlement-First!) -->
+            <section class="card">
+                <div class="section-head">
+                    <h3>Settlement Plan</h3>
+                    <span class="muted small">Who pays whom</span>
+                </div>
+                <div id="settlement-list" class="stack-sm"></div>
+            </section>
+
+            <!-- Member Balances -->
+            <section class="card">
+                <div class="section-head">
+                    <h3>Balances</h3>
+                    <span class="muted small">Paid &minus; Fair Share</span>
+                </div>
+                <div id="balance-list" class="stack-sm"></div>
+                <form id="form-add-member" class="inline-form">
+                    <input type="text" id="new-member-name" placeholder="Add member name..." required maxlength="60">
+                    <button type="submit" class="btn-secondary">Add</button>
+                </form>
+            </section>
+
+            <!-- Expense History -->
+            <section class="card">
+                <div class="section-head">
+                    <h3>Expenses</h3>
+                    <span class="muted small" id="expense-count">0 items</span>
+                </div>
+                <div id="expense-list" class="stack-sm"></div>
+            </section>
+
+            <!-- Activity Audit Trail -->
+            <section class="card">
+                <div class="section-head">
+                    <h3>Activity Log</h3>
+                    <span class="muted small">Recent changes</span>
+                </div>
+                <div id="activity-list" class="stack-sm"></div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Add Expense Modal -->
+    <dialog id="expense-dialog" class="modal">
+        <form id="form-add-expense" class="stack" method="dialog">
+            <div class="section-head">
+                <h3>Add Expense</h3>
+                <button id="btn-close-expense" class="btn-ghost" type="button">&times;</button>
+            </div>
+
+            <label class="field">
+                <span>Amount (₹)</span>
+                <input type="number" id="exp-amount" step="0.01" min="0.01" placeholder="0.00" required>
+            </label>
+
+            <label class="field">
+                <span>Description</span>
+                <input type="text" id="exp-desc" placeholder="e.g., Hotel, Dinner, Cab" required maxlength="150">
+            </label>
+
+            <label class="field">
+                <span>Category</span>
+                <select id="exp-category">
+                    <option value="Food">Food &amp; Drinks</option>
+                    <option value="Travel">Travel &amp; Fuel</option>
+                    <option value="Stay">Stay &amp; Hotel</option>
+                    <option value="General" selected>General</option>
+                </select>
+            </label>
+
+            <label class="field">
+                <span>Who Paid?</span>
+                <select id="exp-payer" required></select>
+            </label>
+
+            <div class="field">
+                <span>Split Method</span>
+                <div class="segmented" role="group">
+                    <button type="button" class="seg-btn active" data-split="EQUAL">Equal</button>
+                    <button type="button" class="seg-btn" data-split="EXACT">Exact (₹)</button>
+                    <button type="button" class="seg-btn" data-split="PERCENTAGE">Percent (%)</button>
+                </div>
+            </div>
+
+            <div class="field">
+                <span>For Whom?</span>
+                <div id="exp-participants" class="participant-list"></div>
+            </div>
+
+            <p id="exp-error" class="error-text hidden"></p>
+            <button type="submit" class="btn-primary">Save Expense</button>
+        </form>
+    </dialog>
+
+    <script src="/app.js"></script>
+</body>
+</html>
