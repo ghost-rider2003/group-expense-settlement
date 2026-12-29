@@ -6,7 +6,6 @@ import com.groupsettle.engine.model.ExpenseShare;
 import com.groupsettle.engine.model.Member;
 import com.groupsettle.engine.model.MemberBalance;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -35,12 +34,9 @@ public class BalanceEngine {
         }
 
         List<MemberBalance> balances = new ArrayList<>(members.size());
-        List<Member> sortedMembers = members.stream()
-                .sorted(Comparator.comparing(Member::id))
-                .toList();
 
         long netSum = 0L;
-        for (Member member : sortedMembers) {
+        for (Member member : members) {
             long paid = paidByMember.getOrDefault(member.id(), 0L);
             long share = shareByMember.getOrDefault(member.id(), 0L);
             long net = Math.subtractExact(paid, share);

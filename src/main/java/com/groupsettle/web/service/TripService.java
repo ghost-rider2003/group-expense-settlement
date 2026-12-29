@@ -148,7 +148,10 @@ public class TripService {
         if (request == null || request.displayName() == null || request.displayName().isBlank()) {
             throw new IllegalArgumentException("Member displayName must not be blank");
         }
-        repository.insertMember(UUID.randomUUID().toString(), tripId, request.displayName().trim(), true, Instant.now());
+        String memberId = UUID.randomUUID().toString();
+        String name = request.displayName().trim();
+        repository.insertMember(memberId, tripId, name, true, Instant.now());
+        recordActivity(tripId, name, ActivityEvent.EventType.MEMBER_ADDED, memberId, "Joined/added member: " + name);
         return getDashboard(tripId);
     }
 
@@ -174,9 +177,8 @@ public class TripService {
                 prepared.id(), tripId, prepared.description(), category,
                 prepared.totalAmountPaise(), prepared.splitType(), Instant.now(),
                 prepared.payers(), prepared.shares());
-        repository.clearSettlementPayments(tripId);
         recordActivity(tripId, normalizeActor(request.actor()), ActivityEvent.EventType.EXPENSE_ADDED,
-                prepared.id(), "Added: " + prepared.description());
+                prepared.id(), "Added: " + prepared.description() + " (" + formatRupees(prepared.totalAmountPaise()) + ")");
         return getDashboard(tripId);
     }
 
@@ -191,9 +193,8 @@ public class TripService {
                 expenseId, prepared.description(), category,
                 prepared.totalAmountPaise(), prepared.splitType(),
                 prepared.payers(), prepared.shares());
-        repository.clearSettlementPayments(tripId);
         recordActivity(tripId, normalizeActor(request.actor()), ActivityEvent.EventType.EXPENSE_EDITED,
-                expenseId, "Edited: " + prepared.description());
+                expenseId, "Edited: " + prepared.description() + " (" + formatRupees(prepared.totalAmountPaise()) + ")");
         return getDashboard(tripId);
     }
 
@@ -201,10 +202,14 @@ public class TripService {
     public TripDashboardResponse deleteExpense(String expenseId, String actor) {
         String tripId = repository.findTripIdByExpenseId(expenseId)
                 .orElseThrow(() -> new ResourceNotFoundException("Expense not found: " + expenseId));
+        String summary = repository.findExpenseViewsByTripId(tripId).stream()
+                .filter(e -> e.id().equals(expenseId))
+                .findFirst()
+                .map(e -> "Deleted: " + e.description() + " (" + formatRupees(e.totalAmountPaise()) + ")")
+                .orElse("Deleted expense");
         repository.deleteExpense(expenseId);
-        repository.clearSettlementPayments(tripId);
         recordActivity(tripId, normalizeActor(actor), ActivityEvent.EventType.EXPENSE_DELETED,
-                expenseId, "Deleted expense");
+                expenseId, summary);
         return getDashboard(tripId);
     }
 
@@ -222,11 +227,22 @@ public class TripService {
             throw new InvalidSplitException("Settlement instruction not found in current trip plan");
         }
 
+        String fromName = dashboard.members().stream()
+                .filter(m -> m.id().equals(target.fromMemberId()))
+                .map(Member::displayName)
+                .findFirst()
+                .orElse(target.fromMemberId());
+        String toName = dashboard.members().stream()
+                .filter(m -> m.id().equals(target.toMemberId()))
+                .map(Member::displayName)
+                .findFirst()
+                .orElse(target.toMemberId());
+
         repository.upsertSettlementPaid(
                 tripId, target.fromMemberId(), target.toMemberId(), target.amountPaise(), Instant.now());
         recordActivity(tripId, normalizeActor(request.actor()), ActivityEvent.EventType.SETTLEMENT_MARKED_PAID,
                 target.fromMemberId() + "->" + target.toMemberId(),
-                "Marked transfer paid: " + target.amountPaise() + " paise");
+                "Paid: " + fromName + " -> " + toName + " (" + formatRupees(target.amountPaise()) + ")");
         return getDashboard(tripId);
     }
 
@@ -313,6 +329,12 @@ public class TripService {
 
     private String normalizeActor(String actor) {
         return (actor == null || actor.isBlank()) ? "Member" : actor.trim();
+    }
+
+    private String formatRupees(long paise) {
+        long whole = paise / 100;
+        long frac = Math.abs(paise % 100);
+        return String.format("₹%d.%02d", whole, frac);
     }
 
     private String generateSecureToken() {

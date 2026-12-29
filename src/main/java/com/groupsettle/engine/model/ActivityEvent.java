@@ -15,6 +15,7 @@ public record ActivityEvent(
         Instant timestamp) {
 
     public enum EventType {
+        MEMBER_ADDED,
         EXPENSE_ADDED,
         EXPENSE_EDITED,
         EXPENSE_DELETED,

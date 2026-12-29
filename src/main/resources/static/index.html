@@ -69,8 +69,9 @@
                     </div>
                 </div>
                 <div class="hero-actions">
-                    <button id="btn-copy-invite" class="btn-secondary" type="button">Copy Invite Link</button>
-                    <button id="btn-open-expense" class="btn-primary" type="button">+ Add Expense</button>
+                    <button id="btn-copy-invite" class="btn-secondary" type="button">Copy Invite</button>
+                    <button id="btn-regen-invite" class="btn-secondary" type="button" title="Revoke old link & generate new">New Link</button>
+                    <button id="btn-open-expense" class="btn-primary btn-span-full" type="button">+ Add Expense</button>
                 </div>
             </section>
 
@@ -120,7 +121,7 @@
     <dialog id="expense-dialog" class="modal">
         <form id="form-add-expense" class="stack" method="dialog">
             <div class="section-head">
-                <h3>Add Expense</h3>
+                <h3 id="exp-modal-title">Add Expense</h3>
                 <button id="btn-close-expense" class="btn-ghost" type="button">&times;</button>
             </div>
 
@@ -144,10 +145,17 @@
                 </select>
             </label>
 
-            <label class="field">
-                <span>Who Paid?</span>
-                <select id="exp-payer" required></select>
-            </label>
+            <div class="field">
+                <div class="field-row">
+                    <span>Who Paid?</span>
+                    <label class="toggle-inline">
+                        <input type="checkbox" id="exp-multi-payer">
+                        <span>Multiple payers</span>
+                    </label>
+                </div>
+                <select id="exp-payer"></select>
+                <div id="exp-multi-payers" class="participant-list hidden"></div>
+            </div>
 
             <div class="field">
                 <span>Split Method</span>

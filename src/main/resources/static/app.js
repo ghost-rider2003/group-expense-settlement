@@ -2,7 +2,8 @@ const state = {
     tripId: null,
     actorName: localStorage.getItem('settleup_actor') || 'Organizer',
     dashboard: null,
-    splitType: 'EQUAL'
+    splitType: 'EQUAL',
+    editingExpenseId: null
 };
 
 const els = {
@@ -12,7 +13,10 @@ const els = {
     btnHome: document.getElementById('btn-home'),
     toast: document.getElementById('toast'),
     expenseDialog: document.getElementById('expense-dialog'),
-    expError: document.getElementById('exp-error')
+    expError: document.getElementById('exp-error'),
+    expMultiPayer: document.getElementById('exp-multi-payer'),
+    expPayerSelect: document.getElementById('exp-payer'),
+    expMultiPayers: document.getElementById('exp-multi-payers')
 };
 
 function formatInr(paise) {
@@ -61,7 +65,8 @@ function renderDashboard(data) {
     document.getElementById('dash-trip-name').textContent = data.trip.name;
     document.getElementById('dash-total-spend').textContent = formatInr(data.totalExpenditurePaise);
     const activeMembers = data.members.filter(m => m.active);
-    document.getElementById('dash-member-count').textContent = `${activeMembers.length} Members`;
+    document.getElementById('dash-member-count').textContent =
+        `${activeMembers.length} ${activeMembers.length === 1 ? 'Member' : 'Members'}`;
 
     // Settlements
     const settlementList = document.getElementById('settlement-list');
@@ -80,7 +85,7 @@ function renderDashboard(data) {
                 </div>
                 ${isPaid
                     ? '<span class="badge badge-pos">PAID</span>'
-                    : `<button type="button" class="btn-secondary btn-sm">Mark Paid</button>`}
+                    : '<button type="button" class="btn-secondary btn-sm">Mark Paid</button>'}
             `;
             if (!isPaid) {
                 row.querySelector('button').addEventListener('click', () => markPaid(s));
@@ -109,9 +114,10 @@ function renderDashboard(data) {
 
     // Expenses
     const expList = document.getElementById('expense-list');
-    document.getElementById('expense-count').textContent = `${data.expenses.length} items`;
+    const expCount = data.expenses.length;
+    document.getElementById('expense-count').textContent = `${expCount} ${expCount === 1 ? 'item' : 'items'}`;
     expList.innerHTML = '';
-    if (data.expenses.length === 0) {
+    if (expCount === 0) {
         expList.innerHTML = '<p class="muted small">No expenses yet. Tap + Add Expense to start.</p>';
     } else {
         data.expenses.forEach(e => {
@@ -123,9 +129,13 @@ function renderDashboard(data) {
                     <span class="row-title">${escapeHtml(e.description)} &middot; ${formatInr(e.totalAmountPaise)}</span>
                     <span class="row-sub">${escapeHtml(e.category)} &middot; ${e.splitType} &middot; Paid by ${escapeHtml(payerText)}</span>
                 </div>
-                <button type="button" class="btn-ghost btn-sm" title="Delete expense">Delete</button>
+                <div class="row-actions">
+                    <button type="button" class="btn-secondary btn-sm btn-edit">Edit</button>
+                    <button type="button" class="btn-ghost btn-sm btn-del" title="Delete expense">Delete</button>
+                </div>
             `;
-            row.querySelector('button').addEventListener('click', () => deleteExpense(e.id));
+            row.querySelector('.btn-edit').addEventListener('click', () => openExpenseModal(e));
+            row.querySelector('.btn-del').addEventListener('click', () => deleteExpense(e.id));
             expList.appendChild(row);
         });
     }
@@ -186,40 +196,110 @@ async function deleteExpense(expenseId) {
     }
 }
 
-function openExpenseModal() {
+function openExpenseModal(existingExpense = null) {
+    state.editingExpenseId = existingExpense ? existingExpense.id : null;
+    document.getElementById('exp-modal-title').textContent = existingExpense ? 'Edit Expense' : 'Add Expense';
+    document.getElementById('form-add-expense').reset();
+    els.expError.classList.add('hidden');
+
     const activeMembers = state.dashboard.members.filter(m => m.active);
-    const payerSelect = document.getElementById('exp-payer');
-    payerSelect.innerHTML = activeMembers.map(m =>
+    els.expPayerSelect.innerHTML = activeMembers.map(m =>
         `<option value="${m.id}">${escapeHtml(m.displayName)}</option>`
     ).join('');
 
-    state.splitType = 'EQUAL';
-    document.querySelectorAll('.seg-btn').forEach(b => b.classList.toggle('active', b.dataset.split === 'EQUAL'));
-    renderParticipantInputs();
-    els.expError.classList.add('hidden');
-    document.getElementById('form-add-expense').reset();
+    const isMultiPayer = existingExpense && existingExpense.payers.length > 1;
+    els.expMultiPayer.checked = Boolean(isMultiPayer);
+    renderMultiPayers(existingExpense ? existingExpense.payers : []);
+    syncPayerModeUI();
+
+    if (existingExpense) {
+        document.getElementById('exp-amount').value = (existingExpense.totalAmountPaise / 100).toFixed(2);
+        document.getElementById('exp-desc').value = existingExpense.description;
+        document.getElementById('exp-category').value = existingExpense.category;
+        if (!isMultiPayer && existingExpense.payers.length === 1) {
+            els.expPayerSelect.value = existingExpense.payers[0].memberId;
+        }
+        state.splitType = existingExpense.splitType;
+    } else {
+        state.splitType = 'EQUAL';
+    }
+
+    document.querySelectorAll('.seg-btn').forEach(b =>
+        b.classList.toggle('active', b.dataset.split === state.splitType)
+    );
+    renderParticipantInputs(existingExpense);
     els.expenseDialog.showModal();
 }
 
-function renderParticipantInputs() {
+function syncPayerModeUI() {
+    const multi = els.expMultiPayer.checked;
+    els.expPayerSelect.classList.toggle('hidden', multi);
+    els.expMultiPayers.classList.toggle('hidden', !multi);
+}
+
+function renderMultiPayers(existingPayers = []) {
     const activeMembers = state.dashboard.members.filter(m => m.active);
-    const container = document.getElementById('exp-participants');
-    container.innerHTML = '';
+    const paidById = new Map(existingPayers.map(p => [p.memberId, p.amountPaise]));
+    els.expMultiPayers.innerHTML = '';
     activeMembers.forEach(m => {
         const row = document.createElement('div');
         row.className = 'participant-row';
+        const val = paidById.has(m.id) ? (paidById.get(m.id) / 100).toFixed(2) : '';
+        row.innerHTML = `
+            <span class="participant-check">${escapeHtml(m.displayName)}</span>
+            <input type="number" step="0.01" min="0" class="split-val payer-val" data-member-id="${m.id}" placeholder="₹" value="${val}">
+        `;
+        els.expMultiPayers.appendChild(row);
+    });
+}
+
+function renderParticipantInputs(existingExpense = null) {
+    const activeMembers = state.dashboard.members.filter(m => m.active);
+    const container = document.getElementById('exp-participants');
+    container.innerHTML = '';
+
+    const shareById = existingExpense
+        ? new Map(existingExpense.shares.map(s => [s.memberId, s.amountPaise]))
+        : null;
+
+    activeMembers.forEach(m => {
+        const row = document.createElement('div');
+        row.className = 'participant-row';
+        const isChecked = shareById ? shareById.has(m.id) : true;
         const showInput = state.splitType !== 'EQUAL';
         const placeholder = state.splitType === 'PERCENTAGE' ? '%' : '₹';
+
+        let prefill = '';
+        if (shareById && shareById.has(m.id) && existingExpense.totalAmountPaise > 0) {
+            const sharePaise = shareById.get(m.id);
+            if (state.splitType === 'EXACT') {
+                prefill = (sharePaise / 100).toFixed(2);
+            } else if (state.splitType === 'PERCENTAGE') {
+                prefill = ((sharePaise * 100) / existingExpense.totalAmountPaise).toFixed(2);
+            }
+        }
+
         row.innerHTML = `
             <label class="participant-check">
-                <input type="checkbox" value="${m.id}" checked>
+                <input type="checkbox" value="${m.id}" ${isChecked ? 'checked' : ''}>
                 <span>${escapeHtml(m.displayName)}</span>
             </label>
-            <input type="number" step="0.01" min="0" class="split-val ${showInput ? '' : 'hidden'}" placeholder="${placeholder}">
+            <input type="number" step="0.01" min="0" class="split-val ${showInput ? '' : 'hidden'}"
+                   placeholder="${placeholder}" value="${prefill}" ${isChecked ? '' : 'disabled'}>
         `;
+
+        const cb = row.querySelector('input[type="checkbox"]');
+        const valInput = row.querySelector('.split-val');
+        cb.addEventListener('change', () => {
+            valInput.disabled = !cb.checked;
+            if (!cb.checked) valInput.value = '';
+        });
+
         container.appendChild(row);
     });
 }
+
+els.expMultiPayer.addEventListener('change', syncPayerModeUI);
 
 document.querySelectorAll('.seg-btn').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -289,7 +369,18 @@ document.getElementById('form-add-expense').addEventListener('submit', async (e)
     const totalPaise = Math.round(parseFloat(document.getElementById('exp-amount').value) * 100);
     const description = document.getElementById('exp-desc').value.trim();
     const category = document.getElementById('exp-category').value;
-    const payerId = document.getElementById('exp-payer').value;
+
+    let payers = [];
+    if (els.expMultiPayer.checked) {
+        document.querySelectorAll('#exp-multi-payers .payer-val').forEach(inp => {
+            const paise = Math.round(parseFloat(inp.value || '0') * 100);
+            if (paise > 0) {
+                payers.push({ memberId: inp.dataset.memberId, amountPaise: paise });
+            }
+        });
+    } else {
+        payers = [{ memberId: els.expPayerSelect.value, amountPaise: totalPaise }];
+    }
 
     const participantIds = [];
     const splitInputs = [];
@@ -304,30 +395,32 @@ document.getElementById('form-add-expense').addEventListener('submit', async (e)
         }
     });
 
+    const payload = {
+        description,
+        category,
+        totalAmountPaise: totalPaise,
+        splitType: state.splitType,
+        payers,
+        participantIds,
+        splitInputs,
+        actor: state.actorName
+    };
+
     try {
-        const updated = await api(`/api/trips/${state.tripId}/expenses`, {
-            method: 'POST',
-            body: JSON.stringify({
-                description,
-                category,
-                totalAmountPaise: totalPaise,
-                splitType: state.splitType,
-                payers: [{ memberId: payerId, amountPaise: totalPaise }],
-                participantIds,
-                splitInputs,
-                actor: state.actorName
-            })
-        });
+        const updated = state.editingExpenseId
+            ? await api(`/api/expenses/${state.editingExpenseId}`, { method: 'PUT', body: JSON.stringify(payload) })
+            : await api(`/api/trips/${state.tripId}/expenses`, { method: 'POST', body: JSON.stringify(payload) });
+
         els.expenseDialog.close();
         renderDashboard(updated);
-        showToast('Expense added');
+        showToast(state.editingExpenseId ? 'Expense updated' : 'Expense added');
     } catch (err) {
         els.expError.textContent = err.message;
         els.expError.classList.remove('hidden');
     }
 });
 
-document.getElementById('btn-open-expense').addEventListener('click', openExpenseModal);
+document.getElementById('btn-open-expense').addEventListener('click', () => openExpenseModal(null));
 document.getElementById('btn-close-expense').addEventListener('click', () => els.expenseDialog.close());
 document.getElementById('btn-home').addEventListener('click', () => {
     history.pushState(null, '', '/');
@@ -340,6 +433,18 @@ document.getElementById('btn-copy-invite').addEventListener('click', async () =>
     const url = `${window.location.origin}/join/${token}`;
     await navigator.clipboard?.writeText(url).catch(() => {});
     showToast('Invite link copied!');
+});
+
+document.getElementById('btn-regen-invite').addEventListener('click', async () => {
+    try {
+        const res = await api(`/api/trips/${state.tripId}/invites`, { method: 'POST' });
+        state.dashboard.trip.activeInviteToken = res.token;
+        const url = `${window.location.origin}${res.joinPath}`;
+        await navigator.clipboard?.writeText(url).catch(() => {});
+        showToast('New invite link generated & copied!');
+    } catch (err) {
+        showToast(err.message);
+    }
 });
 
 function escapeHtml(str) {
