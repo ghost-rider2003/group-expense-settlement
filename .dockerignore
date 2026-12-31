@@ -1,0 +1,9 @@
+target/
+data/
+docs/
+reference/
+diagrams/
+scripts/
+*.pdf
+*.bat
+.git/
