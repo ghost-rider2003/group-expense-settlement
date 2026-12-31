@@ -10,7 +10,7 @@
     <div class="app-shell">
         <header class="topbar">
             <div class="brand">
-                <span class="brand-mark">₹</span>
+                <span class="brand-mark" aria-hidden="true">₹</span>
                 <div>
                     <h1>SettleUp</h1>
                     <p class="subtitle">Record &rarr; Calculate &rarr; Settle</p>
@@ -24,7 +24,7 @@
         <!-- Landing / Create Trip View -->
         <main id="view-create" class="card">
             <h2>Start a Shared Trip</h2>
-            <p class="muted">Add who is in the group, record expenses as you go, and get an exact settlement plan. No app download needed.</p>
+            <p class="muted lead">Add your group, log shared expenses as you go, and get an exact settlement plan in seconds.</p>
             <form id="form-create-trip" class="stack">
                 <label class="field">
                     <span>Trip or Group Name</span>
@@ -45,7 +45,7 @@
         <!-- Invite Join View -->
         <main id="view-join" class="card hidden">
             <h2>Join Shared Trip</h2>
-            <p class="muted">Enter your name to join this group and view or add expenses.</p>
+            <p class="muted lead">Enter your display name to join this group and view or record expenses.</p>
             <form id="form-join-trip" class="stack">
                 <label class="field">
                     <span>Your Display Name</span>
@@ -59,19 +59,28 @@
         <main id="view-dashboard" class="stack hidden">
             <section class="card hero-card">
                 <div class="hero-top">
-                    <div>
+                    <div class="hero-title-group">
                         <span class="pill" id="dash-member-count">0 Members</span>
                         <h2 id="dash-trip-name">Trip</h2>
                     </div>
                     <div class="hero-total">
-                        <span class="muted small">Total Spend</span>
-                        <strong id="dash-total-spend">₹0.00</strong>
+                        <span class="hero-total-label">Total Spend</span>
+                        <strong id="dash-total-spend" class="num">₹0.00</strong>
                     </div>
                 </div>
                 <div class="hero-actions">
-                    <button id="btn-copy-invite" class="btn-secondary" type="button">Copy Invite</button>
-                    <button id="btn-regen-invite" class="btn-secondary" type="button" title="Revoke old link & generate new">New Link</button>
-                    <button id="btn-open-expense" class="btn-primary btn-span-full" type="button">+ Add Expense</button>
+                    <button id="btn-copy-invite" class="btn-secondary" type="button">
+                        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                        <span>Copy Invite</span>
+                    </button>
+                    <button id="btn-regen-invite" class="btn-secondary" type="button" title="Revoke old link &amp; generate new">
+                        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/></svg>
+                        <span>New Link</span>
+                    </button>
+                    <button id="btn-open-expense" class="btn-primary btn-span-full" type="button">
+                        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                        <span>Add Expense</span>
+                    </button>
                 </div>
             </section>
 
@@ -92,7 +101,7 @@
                 </div>
                 <div id="balance-list" class="stack-sm"></div>
                 <form id="form-add-member" class="inline-form">
-                    <input type="text" id="new-member-name" placeholder="Add member name..." required maxlength="60">
+                    <input type="text" id="new-member-name" placeholder="Add member name..." required maxlength="60" aria-label="New member name">
                     <button type="submit" class="btn-secondary">Add</button>
                 </form>
             </section>
@@ -117,17 +126,19 @@
         </main>
     </div>
 
-    <!-- Add Expense Modal -->
-    <dialog id="expense-dialog" class="modal">
+    <!-- Add / Edit Expense Modal -->
+    <dialog id="expense-dialog" class="modal" aria-labelledby="exp-modal-title">
         <form id="form-add-expense" class="stack" method="dialog">
-            <div class="section-head">
+            <div class="section-head modal-head">
                 <h3 id="exp-modal-title">Add Expense</h3>
-                <button id="btn-close-expense" class="btn-ghost" type="button">&times;</button>
+                <button id="btn-close-expense" class="btn-ghost btn-icon" type="button" aria-label="Close modal">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
             </div>
 
             <label class="field">
                 <span>Amount (₹)</span>
-                <input type="number" id="exp-amount" step="0.01" min="0.01" placeholder="0.00" required>
+                <input type="number" id="exp-amount" step="0.01" min="0.01" placeholder="0.00" required class="num">
             </label>
 
             <label class="field">
@@ -159,7 +170,7 @@
 
             <div class="field">
                 <span>Split Method</span>
-                <div class="segmented" role="group">
+                <div class="segmented" role="group" aria-label="Split method">
                     <button type="button" class="seg-btn active" data-split="EQUAL">Equal</button>
                     <button type="button" class="seg-btn" data-split="EXACT">Exact (₹)</button>
                     <button type="button" class="seg-btn" data-split="PERCENTAGE">Percent (%)</button>
@@ -171,8 +182,8 @@
                 <div id="exp-participants" class="participant-list"></div>
             </div>
 
-            <p id="exp-error" class="error-text hidden"></p>
-            <button type="submit" class="btn-primary">Save Expense</button>
+            <p id="exp-error" class="error-text hidden" role="alert"></p>
+            <button type="submit" id="btn-save-expense" class="btn-primary">Save Expense</button>
         </form>
     </dialog>
 

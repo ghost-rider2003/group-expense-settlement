@@ -72,7 +72,7 @@ function renderDashboard(data) {
     const settlementList = document.getElementById('settlement-list');
     settlementList.innerHTML = '';
     if (data.settlements.length === 0) {
-        settlementList.innerHTML = '<p class="muted small">Everyone is settled up!</p>';
+        settlementList.innerHTML = '<div class="empty-state">Everyone is settled up!</div>';
     } else {
         data.settlements.forEach(s => {
             const row = document.createElement('div');
@@ -81,7 +81,7 @@ function renderDashboard(data) {
             row.innerHTML = `
                 <div class="row-main">
                     <span class="row-title">${escapeHtml(memberName(s.fromMemberId))} &rarr; ${escapeHtml(memberName(s.toMemberId))}</span>
-                    <span class="row-sub">${formatInr(s.amountPaise)}</span>
+                    <span class="row-sub num">${formatInr(s.amountPaise)}</span>
                 </div>
                 ${isPaid
                     ? '<span class="badge badge-pos">PAID</span>'
@@ -105,9 +105,9 @@ function renderDashboard(data) {
         row.innerHTML = `
             <div class="row-main">
                 <span class="row-title">${escapeHtml(memberName(b.memberId))}</span>
-                <span class="row-sub">Paid ${formatInr(b.totalPaidPaise)} &middot; Share ${formatInr(b.totalSharePaise)}</span>
+                <span class="row-sub num">Paid ${formatInr(b.totalPaidPaise)} &middot; Share ${formatInr(b.totalSharePaise)}</span>
             </div>
-            <span class="badge ${cls}">${prefix}${formatInr(b.netBalancePaise)}</span>
+            <span class="badge num ${cls}">${prefix}${formatInr(b.netBalancePaise)}</span>
         `;
         balanceList.appendChild(row);
     });
@@ -118,7 +118,7 @@ function renderDashboard(data) {
     document.getElementById('expense-count').textContent = `${expCount} ${expCount === 1 ? 'item' : 'items'}`;
     expList.innerHTML = '';
     if (expCount === 0) {
-        expList.innerHTML = '<p class="muted small">No expenses yet. Tap + Add Expense to start.</p>';
+        expList.innerHTML = '<div class="empty-state">No expenses yet. Tap + Add Expense to start.</div>';
     } else {
         data.expenses.forEach(e => {
             const payerText = e.payers.map(p => `${memberName(p.memberId)} (${formatInr(p.amountPaise)})`).join(', ');
@@ -126,12 +126,12 @@ function renderDashboard(data) {
             row.className = 'row-item';
             row.innerHTML = `
                 <div class="row-main">
-                    <span class="row-title">${escapeHtml(e.description)} &middot; ${formatInr(e.totalAmountPaise)}</span>
+                    <span class="row-title num">${escapeHtml(e.description)} &middot; ${formatInr(e.totalAmountPaise)}</span>
                     <span class="row-sub">${escapeHtml(e.category)} &middot; ${e.splitType} &middot; Paid by ${escapeHtml(payerText)}</span>
                 </div>
                 <div class="row-actions">
-                    <button type="button" class="btn-secondary btn-sm btn-edit">Edit</button>
-                    <button type="button" class="btn-ghost btn-sm btn-del" title="Delete expense">Delete</button>
+                    <button type="button" class="btn-secondary btn-sm btn-edit" aria-label="Edit ${escapeHtml(e.description)}">Edit</button>
+                    <button type="button" class="btn-ghost btn-sm btn-del" aria-label="Delete ${escapeHtml(e.description)}">Delete</button>
                 </div>
             `;
             row.querySelector('.btn-edit').addEventListener('click', () => openExpenseModal(e));
@@ -144,7 +144,7 @@ function renderDashboard(data) {
     const actList = document.getElementById('activity-list');
     actList.innerHTML = '';
     if (data.activity.length === 0) {
-        actList.innerHTML = '<p class="muted small">No activity recorded yet.</p>';
+        actList.innerHTML = '<div class="empty-state">No activity recorded yet.</div>';
     } else {
         data.activity.slice(0, 8).forEach(a => {
             const row = document.createElement('div');
@@ -406,6 +406,10 @@ document.getElementById('form-add-expense').addEventListener('submit', async (e)
         actor: state.actorName
     };
 
+    const saveBtn = document.getElementById('btn-save-expense');
+    saveBtn.disabled = true;
+    saveBtn.textContent = 'Saving...';
+
     try {
         const updated = state.editingExpenseId
             ? await api(`/api/expenses/${state.editingExpenseId}`, { method: 'PUT', body: JSON.stringify(payload) })
@@ -417,6 +421,9 @@ document.getElementById('form-add-expense').addEventListener('submit', async (e)
     } catch (err) {
         els.expError.textContent = err.message;
         els.expError.classList.remove('hidden');
+    } finally {
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'Save Expense';
     }
 });
 
